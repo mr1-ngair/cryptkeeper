@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CryptKeeper</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="noise"></div>
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="lockdown-overlay" aria-live="assertive">
+    <strong>VAULT SEALED</strong>
+    <span id="lockdown-timer">The guardian has taken control.</span>
+  </div>
+  <main class="dashboard">
+    <aside class="sidebar">
+      <header class="brand">
+        <span class="brand-mark">CK</span>
+        <div><strong>CRYPTKEEPER</strong><small>Local Vault Network</small></div>
+      </header>
+      <div class="sidebar-heading">
+        <span>Locked Folders</span>
+        <span id="folder-count" class="count">0</span>
+      </div>
+      <div id="folder-list" class="folder-list"></div>
+      <button id="add-folder" class="add-folder">
+        <svg class="action-icon" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M6 3h12l4 4v17H6z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+          <path d="M10 3v7h8V5M14 14v8m-4-4h8" fill="none" stroke="currentColor" stroke-width="1.7"/>
+          <path d="m18 3 4 4" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        </svg>
+        <span>Add &amp; Lock Folder</span>
+      </button>
+    </aside>
+
+    <section class="gate">
+      <header class="gate-header">
+        <div>
+          <span class="eyebrow">Interrogation Gate</span>
+          <h1 id="folder-title">Choose a sealed vault</h1>
+        </div>
+        <div class="gate-actions">
+          <button id="mute-toggle" class="mute-toggle" type="button" aria-label="Mute sound cues" aria-pressed="false" title="Mute sound cues">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 9v6h4l5 4V5L7 9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"/>
+              <path class="sound-waves" d="M15 9q4 3 0 6m2-9q7 6 0 12" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <path class="sound-slash" d="m15 9 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            </svg>
+          </button>
+          <span id="status-pill" class="status-pill">
+            <svg class="status-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path class="lock-shackle" d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <path class="unlock-shackle" d="M7 10V7a5 5 0 0 1 9-3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M5 10h14v11H5z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <circle cx="12" cy="13" r="1.5" fill="currentColor"/>
+              <path d="m12 14.5-1.2 3h2.4z" fill="currentColor"/>
+            </svg>
+            <span id="status-text">LOCKED</span>
+          </span>
+        </div>
+      </header>
+
+      <div class="gate-content">
+        <article id="guardian-card" class="guardian-card mood-idle">
+          <div class="monster-stage">
+            <div class="guardian-aura"></div>
+            <div id="dashboard-symbols" class="halloween-symbol-layer effect-idle" aria-hidden="true"></div>
+            <div id="monster-art" class="monster-art" aria-hidden="true"></div>
+          </div>
+          <div class="guardian-name">
+            <span id="guardian-importance">LOW</span>
+            <h2 id="guardian-name">The Mischievous Ghost</h2>
+          </div>
+        </article>
+
+        <section class="interrogation">
+          <div id="progress" class="progress">Step 1 of 1 • 0 Attempt(s)</div>
+          <div id="current-question" class="current-question">Question 1 of 1: Choose a sealed vault.</div>
+          <div class="speech">
+            <span class="speech-ornament">“</span>
+            <p id="guardian-dialogue">The gate is quiet. Select a folder to wake its guardian.</p>
+          </div>
+
+          <section class="exchange-panel" aria-label="Monster and user exchange">
+            <div class="exchange-heading">RECENT EXCHANGE</div>
+            <ol id="exchange-feed" class="exchange-feed" aria-live="polite"></ol>
+          </section>
+
+          <div id="question-box">
+            <label id="question-label" for="answer-input">YOUR ANSWER</label>
+            <div class="answer-row">
+              <input id="answer-input" type="password" placeholder="Whisper the answer..." autocomplete="off">
+              <button id="reveal-answer" type="button" aria-label="Reveal answer" aria-pressed="false" title="Reveal answer">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                  <circle class="eye-pupil" cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                  <path d="M12 9V7m0 10v-2m-3-3H7m10 0h-2" stroke="currentColor" stroke-width="1.2"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <button id="unlock-button" class="unlock-button" disabled>
+            <span>UNLOCK VAULT</span>
+            <svg class="key-icon" viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="9" cy="16" r="5" fill="none" stroke="currentColor" stroke-width="2"/>
+              <circle cx="9" cy="16" r="1.4" fill="currentColor"/>
+              <path d="M14 16h14m-5 0v4m-5-4v3" fill="none" stroke="currentColor" stroke-width="2"/>
+              <path d="m24 13 4 3-4 3" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </button>
+          <label class="permanent-unlock-option">
+            <input id="permanent-unlock" type="checkbox">
+            <span>Permanently remove this vault after correct answers</span>
+          </label>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="status-bar">
+    <div><span class="dot"></span> Encryption: <strong>Fernet AES-128</strong></div>
+    <div>Status: <strong id="live-status">LOCKED</strong></div>
+    <div class="activity">Crypt Activity: <strong id="activity-log">Ready</strong></div>
+  </footer>
+
+  <dialog id="lock-dialog">
+    <form id="lock-form" method="dialog">
+      <h2>Consecrate a folder</h2>
+      <p id="selected-path">Choose a folder to protect.</p>
+      <section class="file-preview" aria-live="polite">
+        <strong>Folder contents preview</strong>
+        <ul id="file-preview-list"></ul>
+      </section>
+      <label>Importance
+        <select id="importance">
+          <option value="LOW">LOW — Mischievous Ghost</option>
+          <option value="MEDIUM">MEDIUM — Witch</option>
+          <option value="HIGH">HIGH — Gargoyle</option>
+          <option value="CRITICAL">CRITICAL — Grim Reaper</option>
+        </select>
+      </label>
+      <div id="answer-fields"></div>
+      <label id="master-field" hidden>Master passphrase
+        <input id="master-passphrase" type="password" autocomplete="off">
+      </label>
+      <p id="lock-error" class="lock-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-lock">Cancel</button>
+        <button type="submit" id="confirm-lock">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2 15 5l4-1 1 4 3 4-3 3-1 5-5-1-2 3-3-3-5 1-1-5-3-3 3-4 1-4 4 1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/>
+            <path d="M12 7v10m-3-5h6" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span>Seal Folder</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="ghost-template">
+    <svg class="monster-illustration expression-idle" viewBox="0 0 280 340" role="img" aria-label="The Mischievous Ghost">
+      <defs>
+        <radialGradient id="ghost-glow"><stop stop-color="#bafff4" stop-opacity=".85"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient>
+        <linearGradient id="ghost-body" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#eafffc"/><stop offset=".56" stop-color="#9bf8e8"/><stop offset="1" stop-color="#39cbb9"/></linearGradient>
+      </defs>
+      <g id="monster-aura"><circle cx="140" cy="170" r="126" fill="url(#ghost-glow)"/><path d="M37 190c16-94 72-145 134-130" fill="none" stroke="#adfff2" stroke-width="3" stroke-linecap="round" opacity=".7"/></g>
+      <path d="M58 282c13-23 7-48 5-72-9-95 20-158 77-164 58-6 87 54 78 151-2 28-14 56 1 82-20-4-29-17-40-17-13 0-19 18-38 17-17-1-24-17-37-17-15 0-24 16-46 20Z" fill="url(#ghost-body)" stroke="#d7fff8" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M82 283c17-17 28-2 41 2 15 5 23-10 38-9 12 1 20 12 34 10" fill="none" stroke="#eafffc" stroke-width="4" opacity=".75"/>
+      <g id="monster-brows" fill="none" stroke="#147d77" stroke-width="7" stroke-linecap="round">
+        <path class="brow-idle" d="M91 125q18-12 34 1m29 0q17-13 35 0"/>
+        <path class="brow-smile" d="M92 124q17-6 33 4m30 0q16-10 34-4"/>
+        <path class="brow-scare" d="M91 139q15-24 33-15m31 0q18-9 35 15"/>
+      </g>
+      <g id="monster-eyes">
+        <ellipse class="eye-white" cx="108" cy="153" rx="18" ry="23" fill="#fff"/>
+        <ellipse class="eye-white" cx="172" cy="153" rx="18" ry="23" fill="#fff"/>
+        <ellipse class="eye-glow" cx="111" cy="157" rx="8" ry="12" fill="#087e79"/>
+        <ellipse class="eye-glow" cx="169" cy="157" rx="8" ry="12" fill="#087e79"/>
+        <circle cx="113" cy="153" r="3" fill="#fff"/><circle cx="171" cy="153" r="3" fill="#fff"/>
+      </g>
+      <g id="monster-mouth" fill="none" stroke="#126d68" stroke-width="6" stroke-linecap="round">
+        <path class="mouth-idle" d="M119 204q21 13 42 0"/>
+        <path class="mouth-smile" d="M111 199q29 34 58 0"/>
+        <path class="mouth-scare" d="M112 202q28-16 56 0l-7 26q-21 13-42 0Z" fill="#164b49"/>
+      </g>
+      <path d="M128 213v8m24-8v8" stroke="#eafffc" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+  </template>
+
+  <template id="witch-template">
+    <svg class="monster-illustration expression-idle" viewBox="0 0 280 340" role="img" aria-label="The Witch">
+      <defs>
+        <radialGradient id="witch-glow"><stop stop-color="#e6c1ff" stop-opacity=".75"/><stop offset="1" stop-color="#a855f7" stop-opacity="0"/></radialGradient>
+        <linearGradient id="witch-skin" x1="0" x2="1"><stop stop-color="#cba8dd"/><stop offset=".55" stop-color="#efd6f2"/><stop offset="1" stop-color="#a879c4"/></linearGradient>
+      </defs>
+      <g id="monster-aura"><circle cx="140" cy="170" r="128" fill="url(#witch-glow)"/><path d="M45 181a96 96 0 0 1 190 0" fill="none" stroke="#dca8ff" stroke-width="3" stroke-dasharray="7 11" opacity=".8"/></g>
+      <path d="M57 324q10-70 61-89h44q52 21 62 89Z" fill="#322044" stroke="#9e70bd" stroke-width="5"/>
+      <path d="M85 148q1-70 55-74 57-3 59 78l-8 76q-20 34-52 34-34-1-52-37Z" fill="url(#witch-skin)" stroke="#e8c8f2" stroke-width="4"/>
+      <path d="M86 144q-30-13-25-57 14 17 26 19-9-33 9-57 5 25 19 34 11-35 45-52-5 34 13 49 19-10 26-30 20 46 3 81l-17 22-4-33-16-18-50 30-7 31-19-4Z" fill="#362044" stroke="#9d71bd" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M64 91 139 20l78 82q-76 9-153-11Z" fill="#49275f" stroke="#c28de8" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M83 99q57 18 115-1" fill="none" stroke="#f0c85c" stroke-width="8"/>
+      <path d="M131 58q9-22 20-37" fill="none" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/>
+      <g id="monster-brows" fill="none" stroke="#573363" stroke-width="7" stroke-linecap="round">
+        <path class="brow-idle" d="M91 144q17-9 32 2m34 0q16-11 32-2"/>
+        <path class="brow-smile" d="M92 142q17-4 31 6m34 0q15-10 31-6"/>
+        <path class="brow-scare" d="M91 156q17-19 33-12m33 0q17-7 32 12"/>
+      </g>
+      <g id="monster-eyes">
+        <path d="M88 166q18-22 39 0-19 25-39 0Zm66 0q20-22 39 0-20 25-39 0Z" fill="#fff1ff"/>
+        <ellipse class="eye-glow" cx="108" cy="166" rx="8" ry="11" fill="#a855f7"/>
+        <ellipse class="eye-glow" cx="172" cy="166" rx="8" ry="11" fill="#a855f7"/>
+        <circle cx="110" cy="162" r="3" fill="#fff"/><circle cx="174" cy="162" r="3" fill="#fff"/>
+      </g>
+      <g id="monster-mouth" fill="none" stroke="#60345e" stroke-width="6" stroke-linecap="round">
+        <path class="mouth-idle" d="M117 213q23 7 46 0"/>
+        <path class="mouth-smile" d="M110 207q30 29 60 0"/>
+        <path class="mouth-scare" d="M112 207q28-13 56 0l-8 26q-20 12-40 0Z" fill="#4a1747"/>
+      </g>
+      <path d="m132 214 8 11 8-11" fill="none" stroke="#fff1ff" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+  </template>
+
+  <template id="gargoyle-template">
+    <svg class="monster-illustration expression-idle" viewBox="0 0 280 340" role="img" aria-label="The Gargoyle">
+      <defs>
+        <radialGradient id="gargoyle-glow"><stop stop-color="#ffd18a" stop-opacity=".7"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></radialGradient>
+        <linearGradient id="gargoyle-stone" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#9b9ba0"/><stop offset=".48" stop-color="#62636b"/><stop offset="1" stop-color="#393b45"/></linearGradient>
+      </defs>
+      <g id="monster-aura"><circle cx="140" cy="172" r="128" fill="url(#gargoyle-glow)"/><path d="M39 219 12 123l61 42m168 54 27-96-60 42" fill="none" stroke="#f8b94f" stroke-width="5" stroke-linejoin="round" opacity=".7"/></g>
+      <path d="M49 327q11-78 90-91 79 13 92 91Z" fill="#464851" stroke="#898a91" stroke-width="5"/>
+      <path d="M74 139 49 47q42 10 69 67l22-18 25 18q24-56 68-67l-25 98-3 73q-20 40-62 42-46 0-64-44Z" fill="url(#gargoyle-stone)" stroke="#b3b0a7" stroke-width="5" stroke-linejoin="round"/>
+      <path d="m91 124 17-20m82 20-17-20m-91 103 20-7m85 7-20-7" fill="none" stroke="#c0bdb4" stroke-width="4" opacity=".6"/>
+      <g id="monster-brows" fill="none" stroke="#34353c" stroke-width="10" stroke-linecap="round">
+        <path class="brow-idle" d="m83 142 44 6m26 0 44-6"/>
+        <path class="brow-smile" d="m84 141 43 12m26 0 43-12"/>
+        <path class="brow-scare" d="m82 157 45-16m26 0 45 16"/>
+      </g>
+      <g id="monster-eyes">
+        <path d="m83 166 43-5-7 25-34 2Zm71-5 43 5-2 22-34-2Z" fill="#f3ead2"/>
+        <ellipse class="eye-glow" cx="106" cy="174" rx="9" ry="10" fill="#f59e0b"/>
+        <ellipse class="eye-glow" cx="174" cy="174" rx="9" ry="10" fill="#f59e0b"/>
+      </g>
+      <path d="m134 183 7 13-9 9" fill="none" stroke="#34353c" stroke-width="7" stroke-linecap="round"/>
+      <g id="monster-mouth" stroke="#25262c" stroke-width="6" stroke-linejoin="round">
+        <path class="mouth-idle" d="M107 225q33 12 66 0" fill="none" stroke-linecap="round"/>
+        <path class="mouth-smile" d="M102 217q38 36 76 0l-5 21q-32 19-66 0Z" fill="#292a30"/>
+        <path class="mouth-scare" d="M101 215q39-15 78 0l-6 31q-33 15-66 0Z" fill="#292a30"/>
+        <path d="m116 220 9 17 8-15 8 15 9-16 8 17 9-15" fill="#eee7d6" stroke="#eee7d6" stroke-width="3"/>
+      </g>
+    </svg>
+  </template>
+
+  <template id="reaper-template">
+    <svg class="monster-illustration expression-idle" viewBox="0 0 280 340" role="img" aria-label="The Grim Reaper">
+      <defs>
+        <radialGradient id="reaper-glow"><stop stop-color="#ff9a9a" stop-opacity=".7"/><stop offset="1" stop-color="#ef4444" stop-opacity="0"/></radialGradient>
+        <linearGradient id="reaper-hood" x1="0" x2="1"><stop stop-color="#48404e"/><stop offset=".48" stop-color="#1b1922"/><stop offset="1" stop-color="#3b303e"/></linearGradient>
+        <linearGradient id="reaper-bone" x1="0" x2="1"><stop stop-color="#c9c4bd"/><stop offset=".55" stop-color="#f2e9d8"/><stop offset="1" stop-color="#aaa49e"/></linearGradient>
+      </defs>
+      <g id="monster-aura"><circle cx="140" cy="174" r="130" fill="url(#reaper-glow)"/><path d="M55 109q85-102 171 0" fill="none" stroke="#f87171" stroke-width="3" opacity=".7"/></g>
+      <path d="M54 326q5-91 51-119l-5-94q2-79 42-91 48 10 86 91l-9 102q47 39 53 111Z" fill="url(#reaper-hood)" stroke="#837587" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M91 167q-1-91 50-100 55 11 53 102l-8 67q-20 29-46 29-30 0-47-31Z" fill="url(#reaper-bone)" stroke="#ded5c7" stroke-width="4"/>
+      <path d="M87 153q17-69 53-85 39 13 61 85l-20-21-26-14-23 18-23-18-25 15Z" fill="#19171f"/>
+      <g id="monster-brows" fill="none" stroke="#706b70" stroke-width="7" stroke-linecap="round">
+        <path class="brow-idle" d="m92 155 32 3m29 0 32-3"/>
+        <path class="brow-smile" d="m93 153 31 8m29 0 31-8"/>
+        <path class="brow-scare" d="m90 168 34-19m29 0 34 19"/>
+      </g>
+      <g id="monster-eyes">
+        <path d="m91 177 34-18 4 35-38 6Zm62 17 4-35 34 18v23Z" fill="#28232d"/>
+        <ellipse class="eye-glow" cx="111" cy="180" rx="10" ry="12" fill="#ef4444"/>
+        <ellipse class="eye-glow" cx="169" cy="180" rx="10" ry="12" fill="#ef4444"/>
+        <circle cx="114" cy="177" r="3" fill="#ffd7d7"/><circle cx="172" cy="177" r="3" fill="#ffd7d7"/>
+      </g>
+      <path d="m137 188 6 14-8 7" fill="none" stroke="#807b7a" stroke-width="5" stroke-linecap="round"/>
+      <g id="monster-mouth" fill="none" stroke="#716b68" stroke-width="5" stroke-linejoin="round">
+        <path class="mouth-idle" d="M116 222q24 5 48 0" stroke-linecap="round"/>
+        <path class="mouth-smile" d="M108 215q32 29 64 0l-5 25q-27 12-54 0Z" fill="#332b31"/>
+        <path class="mouth-scare" d="M108 213q32-13 64 0l-5 29q-26 16-54 0Z" fill="#2a171d"/>
+        <path d="m118 216 7 18 7-16 8 16 8-16 8 18 8-18" fill="#eee7d6" stroke="#eee7d6" stroke-width="3"/>
+      </g>
+      <path d="M45 284q47-40 75-15" fill="none" stroke="#cfd2da" stroke-width="5" stroke-linecap="round"/>
+      <path d="M48 281q-9-63 63-75-26 46-63 75Z" fill="#d9dde5" stroke="#89909b" stroke-width="4"/>
+      <path d="M43 280 211 78" stroke="#c6cbd3" stroke-width="7" stroke-linecap="round"/>
+    </svg>
+  </template>
+
+  <script src="symbols.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+Sample vault note:
+- Bats are harmless test data.
+- Pumpkins are not passwords.
