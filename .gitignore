@@ -1,0 +1,7 @@
+.env
+__pycache__/
+.pytest_cache/
+.hypothesis/
+*.pyc
+vault_registry.json
+vault_metadata/
