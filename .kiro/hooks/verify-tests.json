@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run pytest on Python file save",
+      "event": "PostFileSave",
+      "filters": {
+        "filePattern": "\\.py$"
+      },
+      "command": ".\\.venv\\Scripts\\pytest -q",
+      "description": "Runs the full test suite in quiet mode whenever a Python source file is saved."
+    }
+  ]
+}

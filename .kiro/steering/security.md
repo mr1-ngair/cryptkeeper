@@ -1,3 +1,7 @@
+---
+inclusion: always
+---
+
 # CryptKeeper Security Rules
 
 - Never log, print, persist, or expose plaintext security answers or secrets.
@@ -9,3 +13,6 @@
 - The AI guardian may generate dialogue and state; it cannot decrypt or bypass vault verification.
 - Preserve the original `.crypt` files until successful authenticated decryption completes.
 - The Explorer watcher may trigger relocking but must never read, log, or expose answer values.
+- Roll back all encrypted files atomically on any error during `lock_folder`; partial vaults must not be left on disk.
+- Never allow `relock_folder` or `permanent_unlock_folder` in overlay mode; expose those operations in dashboard mode only.
+- The DPAPI key wrap (`CryptProtectData`) must use `CRYPTPROTECT_UI_FORBIDDEN` (flag `1`) to prevent interactive prompts from a background thread.
