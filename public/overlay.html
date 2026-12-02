@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="demo-bridge.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GrimVault Guardian</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Creepster&family=IM+Fell+English:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="overlay.css">
+</head>
+<body>
+  <main id="overlay" class="overlay" aria-live="polite">
+    <div id="overlay-vignette" aria-hidden="true"></div>
+    <section class="conversation">
+      <header class="overlay-header">
+  <script src="demo-bridge.js"></script>
+        <span class="brand">GRIMVAULT</span>
+        <span id="overlay-importance" class="importance">LOW</span>
+        <button id="close-overlay" type="button" aria-label="Close guardian overlay" title="Close">×</button>
+      </header>
+      <section class="speech-bubble">
+        <span class="bubble-label">THE GUARDIAN ASKS</span>
+        <span id="overlay-step" class="step-badge">QUESTION 1 OF 1</span>
+        <p id="overlay-question" class="question">The vault is quiet...</p>
+        <p id="overlay-dialogue" class="dialogue">Choose carefully, mortal.</p>
+      </section>
+      <form id="answer-form" class="answer-bubble">
+        <label for="overlay-answer">YOUR ANSWER <span>↙</span></label>
+        <div class="answer-row">
+          <input id="overlay-answer" type="password" autocomplete="off" placeholder="Type your answer..." required>
+          <button id="reveal-answer" type="button" aria-label="Reveal answer" aria-pressed="false" title="Reveal answer">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            </svg>
+          </button>
+          <button id="submit-answer" type="submit" aria-label="Submit answer" title="Submit answer">
+            <svg viewBox="0 0 28 28" aria-hidden="true">
+              <path d="M3 14h18m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/>
+              <path d="M19 5h6v18h-6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </button>
+        </div>
+        <div id="overlay-status" class="overlay-status">Enter your answer to proceed.</div>
+      </form>
+    </section>
+    <div class="monster-stage" aria-hidden="true">
+      <div id="overlay-symbols" class="halloween-symbol-layer effect-idle"></div>
+      <div id="monster-stage-art" class="monster-art"></div>
+    </div>
+  </main>
+  <script src="symbols.js"></script>
+  <script src="overlay.js"></script>
+</body>
+</html>
