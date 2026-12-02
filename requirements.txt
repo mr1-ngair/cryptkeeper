@@ -1,5 +1,5 @@
 cryptography>=46
-pywebview>=6
+pywebview>=6 ; sys_platform == 'win32'
 openai>=1
 python-dotenv>=1
 pytest>=8
