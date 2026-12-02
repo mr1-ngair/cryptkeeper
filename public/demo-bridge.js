@@ -4,7 +4,6 @@
   let vaults = [];
   try { vaults = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (_) {}
   const save = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (_) {} };
-
   if (!vaults.length) {
     fetch("/api/seal", {
       method: "POST",
@@ -15,7 +14,6 @@
       save(vaults);
     }).catch(() => {});
   }
-
   window.pywebview = {
     api: new Proxy({}, {
       get(_, method) {
