@@ -1,4 +1,4 @@
-﻿from http.server import BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler
 import base64
 import hashlib
 import json
@@ -22,15 +22,14 @@ class handler(BaseHTTPRequestHandler):
         data = json.loads(self.rfile.read(length) or b"{}")
 
         if self.path.endswith("/api/seal"):
-            raw_b64 = data.get("file_b64", "")
+            raw_text = data.get("text", "GrimVault Sealed Payload").encode("utf-8")
             answer = data.get("answer", "grimvault")
-            f = Fernet(derive_key(answer))
-            token = f.encrypt(base64.b64decode(raw_b64)).decode("utf-8")
+            token = Fernet(derive_key(answer)).encrypt(raw_text).decode("utf-8")
             self._send_json({
                 "status": "ok",
                 "encrypted_token": token,
                 "guardian": data.get("guardian", "The Mischievous Ghost"),
-                "question": data.get("question", "Speak the secret passphrase:")
+                "question": data.get("question", "What word seals the GrimVault?")
             })
             return
 
@@ -39,12 +38,11 @@ class handler(BaseHTTPRequestHandler):
             answer = data.get("answer", "")
             attempts = int(data.get("attempts", 0))
             try:
-                f = Fernet(derive_key(answer))
-                decrypted = base64.b64encode(f.decrypt(token)).decode("utf-8")
-                self._send_json({"status": "ok", "unlocked": True, "file_b64": decrypted})
+                decrypted = Fernet(derive_key(answer)).decrypt(token).decode("utf-8")
+                self._send_json({"status": "ok", "unlocked": True, "payload": decrypted})
             except InvalidToken:
                 attempts += 1
-                tier = "Grim Reaper" if attempts >= 3 else ("Crypt Banshee" if attempts == 2 else "Mischievous Ghost")
+                tier = "The Grim Reaper" if attempts >= 3 else ("The Crypt Banshee" if attempts == 2 else "The Mischievous Ghost")
                 self._send_json({
                     "status": "ok",
                     "unlocked": False,
