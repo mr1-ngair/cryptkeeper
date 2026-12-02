@@ -1,6 +1,1 @@
-﻿{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "",
-  "outputDirectory": "web",
-  "framework": null
-}
+{"outputDirectory": "web"}
