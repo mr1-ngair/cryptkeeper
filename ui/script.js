@@ -13,7 +13,7 @@ let cooldownActive = false;
 const taskResolvers = new Map();
 const completedApiTasks = new Map();
 
-window.onCryptKeeperTaskCompleted = (taskId, result) => {
+window.onGrimVaultTaskCompleted = (taskId, result) => {
   completedApiTasks.set(taskId, result);
   const resolve = taskResolvers.get(taskId);
   if (resolve) {
@@ -59,7 +59,7 @@ async function awaitApiTask(result) {
       } finally {
         polling = false;
       }
-    }, 60);
+    }, 300);
   });
 }
 
@@ -402,8 +402,8 @@ function applyGuardian(guardian) {
     setGuardianMood(guardian.mood, guardian.expression || "idle");
   }
   document.getElementById("guardian-dialogue").textContent = guardian.dialogue;
-  if (window.CryptKeeperSymbols) {
-    window.CryptKeeperSymbols.render(
+  if (window.GrimVaultSymbols) {
+    window.GrimVaultSymbols.render(
       document.getElementById("dashboard-symbols"),
       guardian.symbol_effect
     );
@@ -631,7 +631,7 @@ async function openTarget(path) {
     activity(`Guardian summoned for ${folder.name}`);
     document.getElementById("answer-input").focus();
   } else {
-    activity("Target is not a registered CryptKeeper vault");
+    activity("Target is not a registered GrimVault vault");
   }
 }
 

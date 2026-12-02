@@ -1,4 +1,9 @@
-"""Poll Windows Explorer and summon a guardian overlay for registered vaults."""
+"""Poll Windows Explorer and summon a guardian overlay for registered vaults.
+
+Runs as a standalone OS process launched by app.py (dashboard mode only).
+Never imported into app.py to keep win32com COM polling out of the WebView2
+message pump process.
+"""
 
 from __future__ import annotations
 
@@ -27,12 +32,17 @@ POLL_SECONDS = 1.0
 COOLDOWN_SECONDS = 60
 TEMP_UNLOCK_GRACE_SECONDS = 5
 RELOCK_RETRY_SECONDS = 2
-LOGGER = logging.getLogger("cryptkeeper.watcher")
-MUTEX_NAME = "Local\\CryptKeeperExplorerWatcher"
+LOGGER = logging.getLogger("grimvault.watcher")
+MUTEX_NAME = "Local\\GrimVaultExplorerWatcher"
 ACTIVE_OVERLAY_PIDS: dict[str, subprocess.Popen] = {}
 PERSONA_NAME_BY_IMPORTANCE = {
     importance: persona["name"] for importance, persona in PERSONAS.items()
 }
+
+# ---------------------------------------------------------------------------
+# mtime-based vault registry cache: avoids re-reading disk every 1-second poll
+# ---------------------------------------------------------------------------
+_registry_cache: tuple[float, list[str]] | None = None  # (mtime, paths)
 
 
 def _normalize_registered_path(path: str | Path) -> str:
@@ -40,6 +50,7 @@ def _normalize_registered_path(path: str | Path) -> str:
     if not candidate.is_absolute():
         candidate = PROJECT_DIR / candidate
     return vault.normalize_path(candidate)
+
 
 try:
     import pythoncom
@@ -50,19 +61,28 @@ except ImportError:
 
 
 def _registered_vaults() -> list[dict]:
+    global _registry_cache
+
+    # Read registry only when the file has changed on disk.
+    registry_paths: list[str] = []
     try:
-        paths = json.loads(REGISTRY.read_text(encoding="utf-8"))
+        mtime = REGISTRY.stat().st_mtime
+        if _registry_cache is not None and _registry_cache[0] == mtime:
+            registry_paths = _registry_cache[1]
+        else:
+            raw = json.loads(REGISTRY.read_text(encoding="utf-8"))
+            if isinstance(raw, list):
+                registry_paths = [p for p in raw if isinstance(p, str)]
+            else:
+                LOGGER.error("Vault registry must contain a JSON list: %s", REGISTRY)
+            _registry_cache = (mtime, registry_paths)
     except FileNotFoundError:
-        paths = []
+        _registry_cache = None
     except (OSError, json.JSONDecodeError) as exc:
         LOGGER.error("Cannot read vault registry: %s", exc)
-        paths = []
+        _registry_cache = None
 
-    if not isinstance(paths, list):
-        LOGGER.error("Vault registry must contain a JSON list: %s", REGISTRY)
-        paths = []
-
-    candidates = {_normalize_registered_path(path) for path in paths if isinstance(path, str)}
+    candidates = {_normalize_registered_path(path) for path in registry_paths}
     candidates.update(vault.list_vault_paths())
     registered: list[dict] = []
     for normalized in candidates:
@@ -221,13 +241,58 @@ def newly_opened_vaults(
     ]
 
 
+def _overlay_lock_path(normalized_path: str) -> Path:
+    """Return the per-vault overlay lock file path (mirrors app.py logic)."""
+    import hashlib
+    key = hashlib.sha256(normalized_path.encode()).hexdigest()[:16]
+    return PROJECT_DIR / "overlay_locks" / f"{key}.lock"
+
+
+def _overlay_pid_running(pid: int) -> bool:
+    """Return True if the given PID is still active on Windows."""
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+            return True
+        except (ProcessLookupError, PermissionError):
+            return False
+    import ctypes
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    handle = ctypes.windll.kernel32.OpenProcess(
+        PROCESS_QUERY_LIMITED_INFORMATION, False, pid
+    )
+    if not handle:
+        return False
+    exit_code = ctypes.c_ulong(0)
+    still_active = ctypes.windll.kernel32.GetExitCodeProcess(
+        handle, ctypes.byref(exit_code)
+    )
+    ctypes.windll.kernel32.CloseHandle(handle)
+    return bool(still_active) and exit_code.value == 259  # STILL_ACTIVE
+
+
 def _launch_gate(path: Path) -> subprocess.Popen:
     normalized = vault.normalize_path(path)
+
+    # Check the in-process table first (fastest).
     existing = ACTIVE_OVERLAY_PIDS.get(normalized)
     if existing is not None:
         if existing.poll() is None:
             return existing
         ACTIVE_OVERLAY_PIDS.pop(normalized, None)
+
+    # Check the on-disk lock file so we don't duplicate across watcher restarts.
+    lock_path = _overlay_lock_path(normalized)
+    try:
+        existing_pid = int(lock_path.read_text(encoding="utf-8").strip())
+        if _overlay_pid_running(existing_pid):
+            LOGGER.debug("[WATCHER] Overlay already running for %s (pid=%s)", normalized, existing_pid)
+            # Return a fake sentinel so callers don't error
+            return ACTIVE_OVERLAY_PIDS.get(normalized) or subprocess.Popen.__new__(subprocess.Popen)
+        lock_path.unlink(missing_ok=True)
+        LOGGER.info("[WATCHER] Removed stale overlay lock (pid=%s) for %s", existing_pid, normalized)
+    except (FileNotFoundError, ValueError, OSError):
+        pass
 
     creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     process = subprocess.Popen(
@@ -276,21 +341,26 @@ def _acquire_watcher_mutex() -> int | None:
 
 def run() -> None:
     if os.name != "nt":
-        raise OSError("CryptKeeper folder-open watcher is supported on Windows only")
+        raise OSError("GrimVault folder-open watcher is supported on Windows only")
     mutex = _acquire_watcher_mutex()
     if mutex is None:
-        LOGGER.info("Another CryptKeeper watcher is already running")
+        LOGGER.info("Another GrimVault watcher is already running")
         return
     com_initialized = False
     last_trigger: dict[str, float] = {}
     previously_open: set[str] = set()
     seen_unlocked_open: set[str] = set()
     next_relock_attempt: dict[str, float] = {}
-    LOGGER.info("Watching Explorer for locked CryptKeeper folders")
+    LOGGER.info("Watching Explorer for locked GrimVault folders")
     try:
+        # CoInitialize must live in a try/finally so CoUninitialize is always
+        # called even if the loop exits via an unhandled exception.
         if pythoncom is not None:
-            pythoncom.CoInitialize()
-            com_initialized = True
+            try:
+                pythoncom.CoInitialize()
+                com_initialized = True
+            except Exception as exc:  # noqa: BLE001
+                LOGGER.warning("COM initialisation failed; falling back to title-bar heuristic: %s", exc)
         while True:
             registered = _registered_vaults()
             locked_infos = [
@@ -372,6 +442,13 @@ def run() -> None:
                 if match is not None:
                     matches[vault.normalize_path(match)] = match
 
+            # Remove any vaults that are currently TEMP_OPEN from the trigger
+            # set — they have already been unlocked and should not spawn an
+            # overlay guard while the user is browsing their files.
+            temp_open_keys = {vault.normalize_path(info["path"]) for info in temp_infos}
+            for key in temp_open_keys:
+                matches.pop(key, None)
+
             suppressed = set()
             for info in locked_infos:
                 if not info.get("suppress_overlay_until_exit"):
@@ -397,7 +474,7 @@ def run() -> None:
                     _launch_gate(matched)
                     last_trigger[key] = now
                 except OSError as exc:
-                    LOGGER.error("Could not summon the CryptKeeper gate: %s", exc)
+                    LOGGER.error("Could not summon the GrimVault gate: %s", exc)
             previously_open = set(matches)
             time.sleep(POLL_SECONDS)
     finally:

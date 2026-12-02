@@ -10,7 +10,7 @@ let cooldownTimer = null;
 const overlayTaskResolvers = new Map();
 const completedOverlayTasks = new Map();
 
-window.onCryptKeeperTaskCompleted = (taskId, result) => {
+window.onGrimVaultTaskCompleted = (taskId, result) => {
   completedOverlayTasks.set(taskId, result);
   const resolve = overlayTaskResolvers.get(taskId);
   if (resolve) {
@@ -56,7 +56,7 @@ async function awaitOverlayTask(result) {
       } finally {
         polling = false;
       }
-    }, 60);
+    }, 300);
   });
 }
 
@@ -138,8 +138,8 @@ function paintGuardian(guardian) {
     document.getElementById("overlay-dialogue").textContent = dialogue;
   };
   document.getElementById("monster-stage-art").innerHTML = monsterSvg(guardian.icon);
-  if (window.CryptKeeperSymbols) {
-    window.CryptKeeperSymbols.render(
+  if (window.GrimVaultSymbols) {
+    window.GrimVaultSymbols.render(
       document.getElementById("overlay-symbols"),
       guardian.symbol_effect
     );
@@ -339,11 +339,59 @@ async function initializeOverlay() {
   }
 }
 
+// If app.py already pushed the initial state synchronously via the loaded
+// event, consume it immediately so the question shows on first paint.
+function _applyInitialState(result) {
+  if (!result || !result.folder) return false;
+  overlayState.target = result.folder.path;
+  overlayState.folder = result.folder;
+  overlayState.step = 0;
+  overlayState.answers = [];
+  const guardian = {
+    ...result.guardian,
+    importance: result.level || result.guardian?.importance,
+    current_question: result.current_question,
+    step: result.step,
+    total_steps: result.total_steps,
+    dialogue: result.dialogue,
+    expression: result.expression,
+    scale: result.scale,
+  };
+  paintGuardian(guardian);
+  document.getElementById("overlay-answer").focus();
+  return true;
+}
+
+// Called by app.py via evaluate_js after the loaded event fires.
+window.__grimvaultReady = function () {
+  if (window.__grimvaultInitialState) {
+    const applied = _applyInitialState(window.__grimvaultInitialState);
+    if (applied) {
+      overlayInitializationStarted = true;
+      return;
+    }
+  }
+  initializeOverlay();
+};
+
 document.getElementById("monster-stage-art").innerHTML = monsterSvg("phantom");
 window.addEventListener("pywebviewready", async () => {
-  await initializeOverlay();
+  // If the initial state was already delivered via the loaded event and
+  // __grimvaultReady was called, skip the extra round-trip.
+  if (!overlayInitializationStarted) {
+    await initializeOverlay();
+  }
 }, { once: true });
 if (window.pywebview && window.pywebview.api) {
   initializeOverlay();
 }
 window.openOverlay = openOverlay;
+
+// Close on Escape key.
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    if (window.pywebview && window.pywebview.api) {
+      window.pywebview.api.close_overlay().catch(() => {});
+    }
+  }
+});

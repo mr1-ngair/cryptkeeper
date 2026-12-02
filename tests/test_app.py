@@ -25,7 +25,7 @@ def test_lock_response_updates_sidebar_and_unlock_removes_entry(tmp_path, monkey
     folder = tmp_path / "selected"
     folder.mkdir()
     (folder / "sample.txt").write_text("sample", encoding="utf-8")
-    api = app.CryptKeeperAPI()
+    api = app.GrimVaultAPI()
 
     locked = api.lock_folder(
         str(folder), "LOW", ["What is the key?"], ["pumpkin"]
@@ -53,7 +53,7 @@ def test_existing_metadata_can_be_reregistered_without_reencrypting(tmp_path, mo
     source = folder / "sample.txt"
     source.write_text("sample", encoding="utf-8")
     vault.lock_folder(folder, "LOW", ["answer"], ["Question?"])
-    api = app.CryptKeeperAPI()
+    api = app.GrimVaultAPI()
 
     result = api.lock_folder(str(folder).swapcase(), "LOW", ["ignored"], ["ignored"])
 
@@ -76,7 +76,7 @@ def test_orphaned_crypt_files_report_safe_recovery_error(tmp_path, monkeypatch):
     orphan = folder / "secret.txt.crypt"
     orphan.write_bytes(b"ciphertext")
 
-    result = app.CryptKeeperAPI().lock_folder(
+    result = app.GrimVaultAPI().lock_folder(
         str(folder), "LOW", ["answer"], ["Question?"]
     )
 
@@ -93,7 +93,7 @@ def test_registry_recovers_vault_metadata_under_project_root(tmp_path, monkeypat
     vault.lock_folder(folder, "LOW", ["answer"], ["Question?"])
     monkeypatch.setattr(app, "PROJECT_DIR", project)
     monkeypatch.setattr(app, "REGISTRY", project / "vault_registry.json")
-    api = app.CryptKeeperAPI()
+    api = app.GrimVaultAPI()
 
     folders = api.get_folders()["folders"]
 
@@ -112,7 +112,7 @@ def test_sample_vault_lock_updates_sidebar_and_unlock_clears_it(tmp_path, monkey
     sample_source = Path(__file__).resolve().parents[1] / "sample_vault"
     folder = project / "sample_vault"
     shutil.copytree(sample_source, folder)
-    api = app.CryptKeeperAPI()
+    api = app.GrimVaultAPI()
 
     locked = api.lock_folder(
         str(folder), "LOW", ["What lights the path?"], ["lantern"]
@@ -151,7 +151,7 @@ def test_window_grows_maximizes_and_restores_by_stage():
             self.calls.append(("restore",))
             self.maximized = False
 
-    api = app.CryptKeeperAPI()
+    api = app.GrimVaultAPI()
     api.window = FakeWindow()
     api.normal_window_size = (1000, 700)
     api.expanded_window_size = (1200, 800)
@@ -168,7 +168,7 @@ def test_window_grows_maximizes_and_restores_by_stage():
     assert ("restore",) in api.window.calls
     assert ("resize", 1000, 700) in api.window.calls
 
-    already_maximized = app.CryptKeeperAPI()
+    already_maximized = app.GrimVaultAPI()
     already_maximized.window = FakeWindow()
     already_maximized.window.maximized = True
     already_maximized._apply_guardian_window_state({"stage": 2})
@@ -184,7 +184,7 @@ def test_wrong_vault_answers_return_live_escalation_payload(tmp_path, monkeypatc
     folder = tmp_path / "escalating-vault"
     folder.mkdir()
     (folder / "test.txt").write_text("test", encoding="utf-8")
-    api = app.CryptKeeperAPI()
+    api = app.GrimVaultAPI()
     locked = api.lock_folder(
         str(folder), "LOW", ["What is the key?"], ["lantern"]
     )
@@ -210,7 +210,7 @@ def test_answers_are_verified_per_question_before_full_unlock(tmp_path, monkeypa
     folder.mkdir()
     source = folder / "letter.txt"
     source.write_text("hidden text", encoding="utf-8")
-    api = app.CryptKeeperAPI()
+    api = app.GrimVaultAPI()
     locked = api.lock_folder(
         str(folder),
         "MEDIUM",
@@ -257,7 +257,7 @@ def test_wrong_per_question_answer_returns_scare_without_decrypting(tmp_path, mo
     folder.mkdir()
     source = folder / "letter.txt"
     source.write_text("hidden text", encoding="utf-8")
-    api = app.CryptKeeperAPI()
+    api = app.GrimVaultAPI()
     assert api.lock_folder(
         str(folder), "LOW", ["What lights the path?"], ["lantern"]
     )["ok"]
@@ -278,7 +278,7 @@ def test_switching_vaults_resets_previous_guardian_and_window(tmp_path, monkeypa
     monkeypatch.setattr(app, "PROJECT_DIR", project)
     monkeypatch.setattr(app, "REGISTRY", project / "vault_registry.json")
     monkeypatch.setenv("GEMINI_API_KEY", "")
-    api = app.CryptKeeperAPI()
+    api = app.GrimVaultAPI()
     folders = []
     for name in ("first", "second"):
         folder = tmp_path / name
@@ -301,7 +301,7 @@ def test_switching_vaults_resets_previous_guardian_and_window(tmp_path, monkeypa
     assert api._window_stage == 0
 
 
-def test_overlay_launch_is_frameless_transparent_and_requires_registered_vault(
+def test_overlay_launch_is_frameless_opaque_and_requires_registered_vault(
     tmp_path, monkeypatch
 ):
     project = tmp_path / "project"
@@ -316,7 +316,12 @@ def test_overlay_launch_is_frameless_transparent_and_requires_registered_vault(
     created = {}
     started = {}
 
-    window = SimpleNamespace()
+    class FakeEvent:
+        def __iadd__(self, callback):
+            return self
+
+    events = SimpleNamespace(loaded=FakeEvent(), closed=FakeEvent())
+    window = SimpleNamespace(events=events)
 
     def create_window(title, url, **options):
         created.update(title=title, url=url, options=options)
@@ -331,9 +336,10 @@ def test_overlay_launch_is_frameless_transparent_and_requires_registered_vault(
 
     assert created["url"].endswith("overlay.html")
     assert created["options"]["frameless"] is True
-    assert created["options"]["transparent"] is True
+    # transparent=False prevents the WebView2 composition deadlock (frozen cursor).
+    assert created["options"]["transparent"] is False
+    assert created["options"]["background_color"] == "#0b0d14"
     assert created["options"]["on_top"] is True
-    assert "background_color" not in created["options"]
     assert created["options"]["width"] == 760
     assert created["options"]["height"] == 480
     assert created["options"]["x"] == 1136
@@ -353,7 +359,7 @@ def test_overlay_api_returns_normalized_target_question_and_reaction_payload(
     vault.lock_folder(
         folder, "LOW", ["lantern"], ["What lights the path?"]
     )
-    api = app.CryptKeeperAPI(
+    api = app.GrimVaultAPI(
         overlay_mode=True,
         overlay_target=str(folder / ".." / "sealed"),
     )
@@ -373,7 +379,7 @@ def test_overlay_api_returns_normalized_target_question_and_reaction_payload(
 
 
 def test_async_api_returns_before_background_operation_finishes(monkeypatch):
-    api = app.CryptKeeperAPI()
+    api = app.GrimVaultAPI()
     api.enable_async_api()
 
     def slow_operation(*_args):
@@ -407,7 +413,7 @@ def test_folder_picker_runs_directly_and_returns_cancelled_result(monkeypatch):
             dialog_threads.append(threading.get_ident())
             return None
 
-    api = app.CryptKeeperAPI()
+    api = app.GrimVaultAPI()
     api.enable_async_api()
     api.window = FakeWindow()
 
@@ -429,7 +435,7 @@ def test_dashboard_uses_edgechromium_and_opaque_framed_window(monkeypatch):
     started = {}
     monkeypatch.setattr(sys, "argv", ["app.py"])
     monkeypatch.setattr(app, "_window_sizes", lambda: ((1000, 700), (1200, 800)))
-    monkeypatch.setattr(app.CryptKeeperAPI, "get_folders", lambda _api: {"folders": []})
+    monkeypatch.setattr(app.GrimVaultAPI, "get_folders", lambda _api: {"folders": []})
     monkeypatch.setattr(
         app.webview,
         "create_window",

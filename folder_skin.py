@@ -1,4 +1,4 @@
-"""Windows File Explorer appearance for CryptKeeper vault folders."""
+"""Windows File Explorer appearance for GrimVault vault folders."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ ICON_NAMES = {
     "HIGH": "gargoyle.ico",
     "CRITICAL": "reaper.ico",
 }
-MARKER_NAME = "README_LOCKED_BY_CRYPTKEEPER.txt"
+MARKER_NAME = "README_LOCKED_BY_GRIMVAULT.txt"
 DESKTOP_INI = "desktop.ini"
 
 
@@ -65,12 +65,12 @@ def apply_folder_skin(folder: str | Path, importance: str) -> None:
     if not icon_path.is_file():
         raise FileNotFoundError(f"Guardian icon is missing: {icon_path}")
     if marker.exists() or desktop_ini.exists():
-        raise FileExistsError("Folder already contains a CryptKeeper skin file")
+        raise FileExistsError("Folder already contains a GrimVault skin file")
 
     try:
         marker.write_text(
-            "This folder is sealed by CryptKeeper.\n"
-            "Open CryptKeeper and answer the assigned security questions to unlock it.\n",
+            "This folder is sealed by GrimVault.\n"
+            "Open GrimVault and answer the assigned security questions to unlock it.\n",
             encoding="utf-8",
         )
         if os.name == "nt":

@@ -21,7 +21,7 @@ else:
     OpenAI = None
 
 _DIALOGUE_EXECUTOR = ThreadPoolExecutor(
-    max_workers=1, thread_name_prefix="cryptkeeper-dialogue"
+    max_workers=1, thread_name_prefix="grimvault-dialogue"
 )
 
 

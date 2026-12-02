@@ -1,11 +1,14 @@
-"""CryptKeeper local desktop application."""
+"""GrimVault local desktop application."""
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import argparse
 import logging
+import subprocess
+import sys
 import threading
 import uuid
 import time
@@ -23,18 +26,20 @@ from guardians import DynamicGuardian, PERSONAS
 PROJECT_DIR = Path(__file__).resolve().parent
 UI_DIR = PROJECT_DIR / "ui"
 REGISTRY = Path(vault.normalize_path(PROJECT_DIR / "vault_registry.json"))
-LOGGER = logging.getLogger("cryptkeeper.app")
+LOGGER = logging.getLogger("grimvault.app")
 
 
 def _trace_api(method):
     @wraps(method)
     def traced(*args, **kwargs):
         name = method.__name__
+        started = time.perf_counter()
         print(f"[TRACE] start {name}", flush=True)
         try:
             return method(*args, **kwargs)
         finally:
-            print(f"[TRACE] end {name}", flush=True)
+            elapsed = (time.perf_counter() - started) * 1000
+            print(f"[TRACE] end {name} ({elapsed:.1f}ms)", flush=True)
 
     return traced
 
@@ -46,7 +51,7 @@ def _normalize_registered_path(path: str | Path) -> str:
     return vault.normalize_path(candidate)
 
 
-class CryptKeeperAPI:
+class GrimVaultAPI:
     def __init__(
         self, overlay_mode: bool = False, overlay_target: str | None = None
     ) -> None:
@@ -57,7 +62,7 @@ class CryptKeeperAPI:
             vault.normalize_path(overlay_target) if overlay_target else None
         )
         self._api_executor = ThreadPoolExecutor(
-            max_workers=2, thread_name_prefix="cryptkeeper-api"
+            max_workers=2, thread_name_prefix="grimvault-api"
         )
         self._api_tasks: dict[str, Future] = {}
         self._api_tasks_lock = threading.Lock()
@@ -85,15 +90,10 @@ class CryptKeeperAPI:
         return {"pending": True, "task_id": task_id, "action": action}
 
     def _dispatch_api_action(self, action: str, function, *args, **kwargs):
-        started = time.perf_counter()
         if self._async_api:
-            result = self._queue_api_task(action, function, *args, **kwargs)
-            elapsed = (time.perf_counter() - started) * 1000
-            print(f"[PERF] {action} took {elapsed:.1f}ms", flush=True)
-            return result
+            return self._queue_api_task(action, function, *args, **kwargs)
         return function(*args, **kwargs)
 
-    @_trace_api
     def poll_api_task(self, task_id: str) -> dict[str, Any]:
         with self._api_tasks_lock:
             future = self._api_tasks.get(task_id)
@@ -213,7 +213,7 @@ class CryptKeeperAPI:
     @_trace_api
     def select_folder(self) -> dict[str, Any]:
         if self.window is None:
-            return {"selected": False, "error": "The CryptKeeper window is not ready"}
+            return {"selected": False, "error": "The GrimVault window is not ready"}
         try:
             result = self.window.create_file_dialog(
                 webview.FileDialog.FOLDER,
@@ -299,7 +299,7 @@ class CryptKeeperAPI:
                     }
                 return {
                     "ok": False,
-                    "error": "This folder already has CryptKeeper metadata but is unlocked. Select a different folder or lock it through a supported re-lock workflow.",
+                    "error": "This folder already has GrimVault metadata but is unlocked. Select a different folder or lock it through a supported re-lock workflow.",
                 }
 
             if folder.is_dir() and any(
@@ -349,7 +349,7 @@ class CryptKeeperAPI:
                 selected_folder = folder
                 break
         if selected_folder is None:
-            return {"error": "This folder is not registered as a CryptKeeper vault"}
+            return {"error": "This folder is not registered as a GrimVault vault"}
 
         if self.active_vault != target:
             previous = self.guardians.get(self.active_vault or "")
@@ -377,7 +377,7 @@ class CryptKeeperAPI:
         except (OSError, ValueError) as exc:
             return {"error": f"Could not read overlay vault metadata: {exc}"}
         if info["status"] != "LOCKED":
-            return {"error": "Overlay target is not a locked CryptKeeper vault"}
+            return {"error": "Overlay target is not a locked GrimVault vault"}
         if self.active_vault != self.overlay_target:
             previous = self.guardians.get(self.active_vault or "")
             if previous is not None:
@@ -602,7 +602,7 @@ class CryptKeeperAPI:
                     "busy": result["busy"],
                     "error": result.get("error"),
                     "activity": (
-                        "A file is still in use; CryptKeeper will re-seal it when it closes."
+                        "A file is still in use; GrimVault will re-seal it when it closes."
                         if result["busy"]
                         else result.get("error", "Could not re-seal the vault.")
                     ),
@@ -708,6 +708,38 @@ def _screen_dimensions() -> tuple[int, int]:
         return 1600, 1000
 
 
+def _overlay_lock_path(normalized_target: str) -> Path:
+    """Return the per-vault overlay lock file path stored next to vault metadata."""
+    import hashlib
+    key = hashlib.sha256(normalized_target.encode()).hexdigest()[:16]
+    lock_dir = PROJECT_DIR / "overlay_locks"
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    return lock_dir / f"{key}.lock"
+
+
+def _overlay_pid_running(pid: int) -> bool:
+    """Return True if the given PID is an active process on this machine."""
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+            return True
+        except (ProcessLookupError, PermissionError):
+            return False
+    import ctypes
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    handle = ctypes.windll.kernel32.OpenProcess(
+        PROCESS_QUERY_LIMITED_INFORMATION, False, pid
+    )
+    if not handle:
+        return False
+    exit_code = ctypes.c_ulong(0)
+    still_active = ctypes.windll.kernel32.GetExitCodeProcess(
+        handle, ctypes.byref(exit_code)
+    )
+    ctypes.windll.kernel32.CloseHandle(handle)
+    return bool(still_active) and exit_code.value == 259  # STILL_ACTIVE
+
+
 def _start_overlay(target: str) -> None:
     normalized_target = vault.normalize_path(target)
     try:
@@ -715,14 +747,50 @@ def _start_overlay(target: str) -> None:
     except (OSError, ValueError) as exc:
         raise SystemExit(f"Could not read overlay vault metadata: {exc}") from exc
     if info["status"] != "LOCKED":
-        raise SystemExit("Overlay target is not a locked CryptKeeper vault")
-    api = CryptKeeperAPI(overlay_mode=True, overlay_target=normalized_target)
+        raise SystemExit("Overlay target is not a locked GrimVault vault")
+
+    # Prevent duplicate overlay windows: check the per-vault lock file for a
+    # running PID before spawning.  A stale lock (process gone) is cleaned up.
+    lock_path = _overlay_lock_path(normalized_target)
+    try:
+        existing_pid = int(lock_path.read_text(encoding="utf-8").strip())
+        if _overlay_pid_running(existing_pid):
+            LOGGER.info(
+                "[OVERLAY] Overlay already running for %s (pid=%s), skipping",
+                normalized_target, existing_pid,
+            )
+            return
+        lock_path.unlink(missing_ok=True)
+        LOGGER.info("[OVERLAY] Removed stale overlay lock (pid=%s)", existing_pid)
+    except (FileNotFoundError, ValueError, OSError):
+        pass
+
+    # Write our own PID into the lock file so the watcher knows we're alive.
+    try:
+        lock_path.write_text(str(os.getpid()), encoding="utf-8")
+    except OSError as exc:
+        LOGGER.warning("[OVERLAY] Could not write overlay lock: %s", exc)
+
+    def _remove_lock() -> None:
+        try:
+            lock_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    atexit.register(_remove_lock)
+
+    api = GrimVaultAPI(overlay_mode=True, overlay_target=normalized_target)
     api.enable_async_api()
 
     screen_width, screen_height = _screen_dimensions()
     width, height = 760, 480
+
+    # transparent=False eliminates the WebView2 AllowExternalDrop / transparency
+    # composition deadlock that freezes the cursor.  frameless=True keeps the
+    # borderless look; background_color gives a solid dark base instead of a
+    # composited hole in the desktop.
     window = webview.create_window(
-        "CryptKeeper Guardian",
+        "GrimVault Guardian",
         str(UI_DIR / "overlay.html"),
         js_api=api,
         width=width,
@@ -731,15 +799,42 @@ def _start_overlay(target: str) -> None:
         y=max(16, (screen_height - height) // 2),
         resizable=False,
         frameless=True,
-        transparent=True,
+        transparent=False,
+        background_color="#0b0d14",
         on_top=True,
     )
     api.window = window
+
+    # Deliver the initial guardian state + security question on the loaded
+    # event so overlay.js renders real content on first paint rather than
+    # showing "THE VAULT IS QUIET..." while waiting for pywebviewready.
+    def _push_initial_state(*_args: Any) -> None:
+        try:
+            state_payload = api.get_overlay_state()
+            payload_json = json.dumps(state_payload)
+            window.evaluate_js(f"window.__grimvaultInitialState = {payload_json};")
+            window.evaluate_js("window.__grimvaultReady && window.__grimvaultReady();")
+        except Exception as exc:  # noqa: BLE001
+            LOGGER.warning("[OVERLAY] Could not push initial state: %s", exc)
+
+    try:
+        window.events.loaded += _push_initial_state
+    except AttributeError:
+        pass  # test stub
+
+    def _on_closed(*_args: Any) -> None:
+        _remove_lock()
+
+    try:
+        window.events.closed += _on_closed
+    except AttributeError:
+        pass  # test stub
+
     webview.start(gui="edgechromium", debug=False)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="CryptKeeper local vault")
+    parser = argparse.ArgumentParser(description="GrimVault local vault")
     parser.add_argument("--target", help="Open the Interrogation Gate for a vault")
     parser.add_argument(
         "--overlay",
@@ -754,11 +849,11 @@ def main() -> None:
         _start_overlay(args.target)
         return
 
-    api = CryptKeeperAPI()
+    api = GrimVaultAPI()
     api.enable_async_api()
     api.normal_window_size, api.expanded_window_size = _window_sizes()
     window = webview.create_window(
-        "CryptKeeper",
+        "GrimVault",
         str(UI_DIR / "index.html"),
         js_api=api,
         width=api.normal_window_size[0],
@@ -772,11 +867,51 @@ def main() -> None:
     window.events.maximized += lambda *_args: setattr(api, "_window_maximized", True)
     window.events.restored += lambda *_args: setattr(api, "_window_maximized", False)
     api.get_folders()
+
+    # Pass --target to the front-end via a data attribute written before the
+    # page loads so we never call evaluate_js() synchronously from an API
+    # method (which deadlocks pywebview on Windows).
+    target_json = json.dumps(args.target) if args.target else "null"
     if args.target:
         def open_target(*_args: Any) -> None:
-            window.evaluate_js(f"openTarget({json.dumps(args.target)})")
+            # evaluate_js is safe here: this callback runs on the loaded event,
+            # i.e. from the webview main thread, not from a worker or API method.
+            window.evaluate_js(f"openTarget({target_json})")
 
         window.events.loaded += open_target
+
+    # Launch the Explorer watcher as an isolated OS process so its COM/win32
+    # polling loop never runs inside this process and cannot starve the
+    # WebView2 message pump.
+    watcher_proc: subprocess.Popen | None = None
+    watcher_path = PROJECT_DIR / "watcher.py"
+    if os.name == "nt" and watcher_path.is_file():
+        try:
+            watcher_proc = subprocess.Popen(
+                [sys.executable, str(watcher_path)],
+                cwd=str(PROJECT_DIR),
+                close_fds=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            LOGGER.info("[WATCHER] Launched watcher subprocess (pid=%s)", watcher_proc.pid)
+        except OSError as exc:
+            LOGGER.warning("[WATCHER] Could not launch watcher subprocess: %s", exc)
+
+    def _terminate_watcher() -> None:
+        if watcher_proc is not None and watcher_proc.poll() is None:
+            watcher_proc.terminate()
+            try:
+                watcher_proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                watcher_proc.kill()
+
+    if watcher_proc is not None:
+        atexit.register(_terminate_watcher)
+        try:
+            window.events.closed += lambda *_: _terminate_watcher()
+        except AttributeError:
+            pass  # window is a test stub without events
+
     webview.start(gui="edgechromium", debug=False)
 
 
