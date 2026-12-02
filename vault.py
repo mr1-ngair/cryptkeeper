@@ -1,4 +1,4 @@
-"""CryptKeeper vault operations.
+"""GrimVault vault operations.
 
 Answer hashes are deterministic for a stored per-vault salt. Plaintext answers
 are never written to metadata. Decryption is only performed after verification
@@ -29,7 +29,7 @@ import folder_skin
 
 META_FILE = "vault_meta.json"
 META_DIR = Path(__file__).resolve().parent / "vault_metadata"
-LOGGER = logging.getLogger("cryptkeeper.vault")
+LOGGER = logging.getLogger("grimvault.vault")
 _META_LOCK = threading.RLock()
 _META_CACHE: dict[str, tuple[int, int, dict]] = {}
 _VAULT_PATHS_CACHE: dict[str, tuple[int, list[str]]] = {}
@@ -286,7 +286,7 @@ def _dpapi_transform(data: bytes, protect: bool) -> bytes:
         ]
         succeeded = function(
             ctypes.byref(source),
-            "CryptKeeper temporary relock key",
+            "GrimVault temporary relock key",
             None,
             None,
             None,
@@ -559,7 +559,7 @@ def lock_folder(folder: str | Path, importance: str, answers: list[str],
             source.unlink()
 
         meta = {
-            "vault": "CryptKeeper",
+            "vault": "GrimVault",
             "status": "locked",
             "importance": importance,
             "questions": [question.strip() for question in questions],

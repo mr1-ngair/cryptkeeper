@@ -2,7 +2,7 @@
 inclusion: always
 ---
 
-# CryptKeeper — Technical Reference
+# GrimVault — Technical Reference
 
 ## Stack
 
@@ -24,10 +24,10 @@ inclusion: always
 | File | Responsibility |
 |------|---------------|
 | `vault.py` | All cryptographic operations: lock, temp-unlock, relock, permanent-unlock, ACL, metadata I/O, DPAPI key wrapping |
-| `app.py` | `CryptKeeperAPI` class — pywebview JS API, vault registry, guardian lifecycle, async task dispatch |
+| `app.py` | `GrimVaultAPI` class — pywebview JS API, vault registry, guardian lifecycle, async task dispatch |
 | `guardians.py` | `DynamicGuardian` — stateful escalation model, dialogue, symbol/particle payloads |
 | `folder_skin.py` | `desktop.ini` and `attrib` management, `SHChangeNotify` |
-| `watcher.py` | Background thread polling Explorer windows; triggers overlay on vault open |
+| `watcher.py` | Background OS process polling Explorer windows; triggers overlay on vault open |
 | `main.py` | Entry point; delegates to `app.main()` |
 | `ui/index.html` | Dashboard SPA |
 | `ui/overlay.html` | Overlay SPA |
@@ -62,9 +62,36 @@ Answers are normalised (`strip().casefold()`) before hashing. Each answer gets i
 
 ## Non-Blocking Performance Rules
 
-- All vault operations (`lock_folder`, `temp_unlock_folder`, `relock_folder`, `permanent_unlock_folder`) must run inside `CryptKeeperAPI._api_executor` (a `ThreadPoolExecutor`) — never on the pywebview main thread.
+- All vault operations (`lock_folder`, `temp_unlock_folder`, `relock_folder`, `permanent_unlock_folder`) must run inside `GrimVaultAPI._api_executor` (a `ThreadPoolExecutor`) — never on the pywebview main thread.
 - The `_dispatch_api_action` helper routes calls to either sync execution or the async task queue depending on `_async_api`.
 - `poll_api_task` lets the front-end poll for completion with a task ID; it must return within milliseconds.
-- The watcher loop uses `threading.Thread(daemon=True)` and must never block the main window event loop.
 - Guardian LLM dialogue (when enabled) submits to `_DIALOGUE_EXECUTOR` with a 2-second timeout; a stale generation token prevents late results from updating a newer state.
 - File availability is probed with `CreateFileW` exclusive-open before bulk encrypt/decrypt to surface busy-file errors early, avoiding partial rollbacks.
+
+## pywebview / WebView2 Rules
+
+- Always call `webview.start(gui="edgechromium", debug=False)` explicitly; do not rely on the default backend selection.
+- The dashboard window must use `transparent=False, frameless=False`. The overlay window must use `transparent=False, frameless=True, background_color="#0b0d14"` — **never** `transparent=True` on the overlay. WebView2 transparency composition triggers an `AllowExternalDrop` deadlock that freezes the cursor.
+- **Never call `window.evaluate_js(...)` from inside a JS API method** (i.e. from a worker thread or any path reachable during a pywebview JS call). Doing so deadlocks the WebView2 message pump on Windows. The only safe call site is an event callback such as `window.events.loaded`.
+- **Never call `window.create_file_dialog(...)` from a worker thread.** It must be called directly from the pywebview-exposed API method on the WebView2 thread.
+- Every exposed API method must return a plain JSON-serialisable `dict` directly — not a `Future`, not a custom object.
+- Heavy operations (Fernet encrypt/decrypt, `icacls`) must be submitted to `_api_executor` and return a `{pending: True, task_id}` token; the front-end polls with `poll_api_task`.
+
+## Overlay Lifecycle Rules
+
+- **Duplicate prevention:** before spawning an overlay, `watcher.py` checks `overlay_locks/<hash>.lock` for a running PID. If the PID is active (`GetExitCodeProcess` returns `STILL_ACTIVE = 259`), the spawn is skipped. If the PID is stale (process gone), the lock file is deleted and the spawn proceeds.
+- **Lock file ownership:** the overlay process (`app.py --overlay`) writes its own PID to `overlay_locks/<hash>.lock` on startup and removes it on `atexit` and `window.events.closed`.
+- **TEMP_OPEN skip:** `watcher.py` never triggers an overlay for a vault whose status is `TEMP_OPEN` — the user is already browsing their files.
+- **Initial state delivery:** `app.py` pushes the first guardian state + security question to the overlay window via `window.evaluate_js` inside the `window.events.loaded` callback. `overlay.js` reads `window.__grimvaultInitialState` and calls `window.__grimvaultReady()` to render the question on first paint, eliminating the "THE VAULT IS QUIET..." placeholder.
+- **Close handling:** the overlay X button, the Escape key, and `window.events.closed` all call `api.close_overlay()` / `window.destroy()` and remove the lock file.
+- The overlay lock directory is `overlay_locks/` adjacent to `app.py`. Each lock filename is the first 16 hex digits of `sha256(normalised_vault_path)`.
+
+## Windows COM / Explorer Watcher Rules
+
+- **Never run `win32com` (`Shell.Application`) in a thread inside `app.py`.** COM STA polling in the same process as WebView2 starves the Windows message loop and freezes the UI.
+- `watcher.py` must run as an isolated OS process, launched from `app.py` dashboard mode via `subprocess.Popen([sys.executable, "watcher.py"], creationflags=subprocess.CREATE_NO_WINDOW)`.
+- `app.py` must terminate the watcher process on `window.events.closed` and via `atexit.register`.
+- Inside `watcher.py`, `pythoncom.CoInitialize()` must live inside a `try/finally` block so `CoUninitialize()` is always called on exit, even after an unhandled exception.
+- The watcher must poll at `POLL_SECONDS = 1.0` intervals and cache `vault_registry.json` reads by `os.path.getmtime()` so it does not re-read the file on every tick.
+- `vault.py`'s metadata cache (`_META_CACHE`, keyed by `(mtime_ns, file_size)`) means repeated `get_vault_info` calls within a poll cycle hit memory, not disk.
+- Path comparison between Explorer window locations and vault registry entries always uses `os.path.normcase(os.path.abspath(path))` (via `vault.normalize_path`) to handle drive-letter case and trailing separator differences on Windows.
