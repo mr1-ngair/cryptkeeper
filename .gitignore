@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 vault_registry.json
 vault_metadata/
+build/
+dist/
+*.spec

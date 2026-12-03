@@ -23,9 +23,18 @@ import vault
 from guardians import DynamicGuardian, PERSONAS
 
 
-PROJECT_DIR = Path(__file__).resolve().parent
-UI_DIR = PROJECT_DIR / "ui"
-REGISTRY = Path(vault.normalize_path(PROJECT_DIR / "vault_registry.json"))
+IS_FROZEN = getattr(sys, "frozen", False)
+BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+UI_DIR = BASE_DIR / "ui"
+ASSETS_DIR = BASE_DIR / "assets"
+
+DATA_DIR = Path(os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))) / "GrimVault"
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+PROJECT_DIR = BASE_DIR
+STATE_DIR = DATA_DIR if IS_FROZEN else PROJECT_DIR
+
+REGISTRY = Path(vault.normalize_path(STATE_DIR / "vault_registry.json"))
 LOGGER = logging.getLogger("grimvault.app")
 
 
@@ -47,7 +56,7 @@ def _trace_api(method):
 def _normalize_registered_path(path: str | Path) -> str:
     candidate = Path(path)
     if not candidate.is_absolute():
-        candidate = PROJECT_DIR / candidate
+        candidate = STATE_DIR / candidate
     return vault.normalize_path(candidate)
 
 
@@ -681,6 +690,7 @@ class GrimVaultAPI:
             self.window.destroy()
         return {"success": True}
 
+
 def _window_sizes() -> tuple[tuple[int, int], tuple[int, int]]:
     try:
         screen = webview.screens[0]
@@ -709,10 +719,10 @@ def _screen_dimensions() -> tuple[int, int]:
 
 
 def _overlay_lock_path(normalized_target: str) -> Path:
-    """Return the per-vault overlay lock file path stored next to vault metadata."""
+    """Return the per-vault overlay lock file path stored in persistent state."""
     import hashlib
     key = hashlib.sha256(normalized_target.encode()).hexdigest()[:16]
-    lock_dir = PROJECT_DIR / "overlay_locks"
+    lock_dir = STATE_DIR / "overlay_locks"
     lock_dir.mkdir(parents=True, exist_ok=True)
     return lock_dir / f"{key}.lock"
 
@@ -749,8 +759,6 @@ def _start_overlay(target: str) -> None:
     if info["status"] != "LOCKED":
         raise SystemExit("Overlay target is not a locked GrimVault vault")
 
-    # Prevent duplicate overlay windows: check the per-vault lock file for a
-    # running PID before spawning.  A stale lock (process gone) is cleaned up.
     lock_path = _overlay_lock_path(normalized_target)
     try:
         existing_pid = int(lock_path.read_text(encoding="utf-8").strip())
@@ -765,7 +773,6 @@ def _start_overlay(target: str) -> None:
     except (FileNotFoundError, ValueError, OSError):
         pass
 
-    # Write our own PID into the lock file so the watcher knows we're alive.
     try:
         lock_path.write_text(str(os.getpid()), encoding="utf-8")
     except OSError as exc:
@@ -785,10 +792,6 @@ def _start_overlay(target: str) -> None:
     screen_width, screen_height = _screen_dimensions()
     width, height = 760, 480
 
-    # transparent=False eliminates the WebView2 AllowExternalDrop / transparency
-    # composition deadlock that freezes the cursor.  frameless=True keeps the
-    # borderless look; background_color gives a solid dark base instead of a
-    # composited hole in the desktop.
     window = webview.create_window(
         "GrimVault Guardian",
         str(UI_DIR / "overlay.html"),
@@ -805,9 +808,6 @@ def _start_overlay(target: str) -> None:
     )
     api.window = window
 
-    # Deliver the initial guardian state + security question on the loaded
-    # event so overlay.js renders real content on first paint rather than
-    # showing "THE VAULT IS QUIET..." while waiting for pywebviewready.
     def _push_initial_state(*_args: Any) -> None:
         try:
             state_payload = api.get_overlay_state()
@@ -820,7 +820,7 @@ def _start_overlay(target: str) -> None:
     try:
         window.events.loaded += _push_initial_state
     except AttributeError:
-        pass  # test stub
+        pass
 
     def _on_closed(*_args: Any) -> None:
         _remove_lock()
@@ -828,7 +828,7 @@ def _start_overlay(target: str) -> None:
     try:
         window.events.closed += _on_closed
     except AttributeError:
-        pass  # test stub
+        pass
 
     webview.start(gui="edgechromium", debug=False)
 
@@ -841,7 +841,7 @@ def main() -> None:
         action="store_true",
         help="Show the floating guardian overlay for a registered locked vault",
     )
-    args = parser.parse_args()
+    args, _unknown = parser.parse_known_args()
 
     if args.overlay:
         if not args.target:
@@ -868,28 +868,25 @@ def main() -> None:
     window.events.restored += lambda *_args: setattr(api, "_window_maximized", False)
     api.get_folders()
 
-    # Pass --target to the front-end via a data attribute written before the
-    # page loads so we never call evaluate_js() synchronously from an API
-    # method (which deadlocks pywebview on Windows).
     target_json = json.dumps(args.target) if args.target else "null"
     if args.target:
         def open_target(*_args: Any) -> None:
-            # evaluate_js is safe here: this callback runs on the loaded event,
-            # i.e. from the webview main thread, not from a worker or API method.
             window.evaluate_js(f"openTarget({target_json})")
 
         window.events.loaded += open_target
 
-    # Launch the Explorer watcher as an isolated OS process so its COM/win32
-    # polling loop never runs inside this process and cannot starve the
-    # WebView2 message pump.
     watcher_proc: subprocess.Popen | None = None
     watcher_path = PROJECT_DIR / "watcher.py"
-    if os.name == "nt" and watcher_path.is_file():
+    if os.name == "nt" and (IS_FROZEN or watcher_path.is_file()):
         try:
+            watcher_cmd = (
+                [sys.executable, "--watcher"]
+                if IS_FROZEN
+                else [sys.executable, str(watcher_path)]
+            )
             watcher_proc = subprocess.Popen(
-                [sys.executable, str(watcher_path)],
-                cwd=str(PROJECT_DIR),
+                watcher_cmd,
+                cwd=str(STATE_DIR),
                 close_fds=True,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
@@ -910,10 +907,15 @@ def main() -> None:
         try:
             window.events.closed += lambda *_: _terminate_watcher()
         except AttributeError:
-            pass  # window is a test stub without events
+            pass
 
     webview.start(gui="edgechromium", debug=False)
 
 
 if __name__ == "__main__":
+    if "--watcher" in sys.argv:
+        sys.argv = [arg for arg in sys.argv if arg != "--watcher"]
+        import runpy
+        runpy.run_module("watcher", run_name="__main__")
+        sys.exit(0)
     main()
