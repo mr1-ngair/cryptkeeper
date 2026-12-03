@@ -24,9 +24,8 @@ GrimVault seals local folders with **Fernet (AES-128)** encryption, applies **NT
 
 ## Quick Start (Standalone `.exe`)
 
-1. Download **`GrimVault.exe`** from the **[Latest Release](https://github.com/mr1-ngair/grimvault/releases/latest)**.
-2. Double-click **`GrimVault.exe`** to open the GrimVault dashboard.
-   * *Note:* Because this is an unsigned hackathon build, Windows SmartScreen may prompt you. Click **More info → Run anyway**.
+1. Download `GrimVault.exe` from the [Latest Release](https://github.com/mr1-ngair/grimvault/releases/latest).
+2. Double-click `GrimVault.exe` to open the dashboard. If Windows SmartScreen pops up because the exe isn't signed, click **More info** and then **Run anyway**.
 3. Click **Add & Lock Folder**, choose any test folder, assign a Guardian tier, and set your security question(s) and answer(s).
 4. Seal the folder, then try opening it in **File Explorer** to summon the Guardian Overlay.
 
