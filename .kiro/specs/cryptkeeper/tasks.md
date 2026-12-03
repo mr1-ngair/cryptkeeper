@@ -1,8 +1,8 @@
-# CryptKeeper — Tasks
+# GrimVault — Tasks
 
 ## Implemented Features
 
-The following tasks track the implemented features of CryptKeeper. All items below are marked done.
+The following tasks track the implemented features of GrimVault. All items below are marked done.
 
 ---
 
@@ -18,7 +18,7 @@ The following tasks track the implemented features of CryptKeeper. All items bel
 - [x] Encrypt every non-metadata file to `<name>.crypt` using a two-phase atomic write (`.cktmp` → rename).
 - [x] Write `vault_meta.json` with status, importance, questions, salted answer hashes, `key_salt`, and `encrypted_files` count.
 - [x] Apply `icacls /deny` ACL; record `acl_enforced: false` if icacls fails.
-- [x] Apply folder skin (write `desktop.ini`, `README_LOCKED_BY_CRYPTKEEPER.txt`, set `attrib +s`).
+- [x] Apply folder skin (write `desktop.ini`, `README_LOCKED_BY_GRIMVAULT.txt`, set `attrib +s`).
 - [x] Roll back all changes atomically on any error.
 - [x] Abort with a clear error if `.crypt` files already exist without matching metadata.
 
@@ -66,7 +66,7 @@ The following tasks track the implemented features of CryptKeeper. All items bel
 
 ### TASK-10 Folder Skin
 - [x] Write `desktop.ini` (UTF-16 LE) with `IconResource=<absolute_ico_path>,0`.
-- [x] Write `README_LOCKED_BY_CRYPTKEEPER.txt` with a human-readable lock notice.
+- [x] Write `README_LOCKED_BY_GRIMVAULT.txt` with a human-readable lock notice.
 - [x] Set `attrib +s` on the folder and `attrib +h +s` on `desktop.ini`.
 - [x] Call `SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW)` to force an immediate Explorer refresh.
 - [x] Provide full rollback in `apply_folder_skin` on any failure.
@@ -115,7 +115,7 @@ The following tasks track the implemented features of CryptKeeper. All items bel
 - [x] Unit tests for guardian escalation: stage, scale, mood, expression, intensity, vignette.
 - [x] Unit test: correct answer resets escalation and returns `expression = "smile"`.
 - [x] Unit tests for watcher: prefix matching, title-bar fallback, debounce logic.
-- [x] Integration test: `lock_folder` → `unlock_folder` → sidebar update via `CryptKeeperAPI`.
+- [x] Integration test: `lock_folder` → `unlock_folder` → sidebar update via `GrimVaultAPI`.
 - [x] Integration test: re-registering an already-locked vault does not re-encrypt.
 - [x] Unit test: each tier's icon file exists and is a valid 256×256 ICO.
 
@@ -123,7 +123,7 @@ The following tasks track the implemented features of CryptKeeper. All items bel
 - [x] Create `.kiro/steering/product.md` with `inclusion: always` frontmatter.
 - [x] Create `.kiro/steering/tech.md` with `inclusion: always` frontmatter.
 - [x] Create `.kiro/steering/security.md` with `inclusion: always` frontmatter.
-- [x] Create `.kiro/specs/cryptkeeper/requirements.md`.
-- [x] Create `.kiro/specs/cryptkeeper/design.md`.
-- [x] Create `.kiro/specs/cryptkeeper/tasks.md`.
+- [x] Create `.kiro/specs/grimvault/requirements.md`.
+- [x] Create `.kiro/specs/grimvault/design.md`.
+- [x] Create `.kiro/specs/grimvault/tasks.md`.
 - [x] Create `.kiro/hooks/verify-tests.json` for `PostFileSave` on `\.py$` files.

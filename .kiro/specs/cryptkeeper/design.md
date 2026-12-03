@@ -1,4 +1,4 @@
-# CryptKeeper — Design
+# GrimVault — Design
 
 ## Architecture Overview
 
@@ -6,18 +6,18 @@
 main.py
   └─ app.main()
        ├─ Dashboard mode ──► pywebview window (ui/index.html)
-       │                        └─ CryptKeeperAPI (js_api)
+       │                        └─ GrimVaultAPI (js_api)
        └─ Overlay mode   ──► pywebview frameless window (ui/overlay.html)
-                                └─ CryptKeeperAPI (overlay_mode=True)
+                                └─ GrimVaultAPI (overlay_mode=True)
 
-CryptKeeperAPI
+GrimVaultAPI
   ├─ vault.py          ← all crypto, ACL, metadata I/O
   ├─ guardians.py      ← escalation state machine
   ├─ folder_skin.py    ← desktop.ini + attrib + SHChangeNotify
   └─ watcher.py        ← background Explorer poll loop
 ```
 
-The front-end (plain HTML/CSS/JS, no framework) calls Python methods on `CryptKeeperAPI` via pywebview's JS-API bridge. All blocking operations are dispatched through `_dispatch_api_action`, which either runs synchronously (for small ops) or submits to `_api_executor` and returns a `{pending: true, task_id}` token the front-end polls with `poll_api_task`.
+The front-end (plain HTML/CSS/JS, no framework) calls Python methods on `GrimVaultAPI` via pywebview's JS-API bridge. All blocking operations are dispatched through `_dispatch_api_action`, which either runs synchronously (for small ops) or submits to `_api_executor` and returns a `{pending: true, task_id}` token the front-end polls with `poll_api_task`.
 
 ## Component Design
 
@@ -57,7 +57,7 @@ The optional LLM dialogue path (`USE_LLM_DIALOGUE = False` by default) submits t
 
 `apply_folder_skin` writes two files atomically in a try/except with full rollback:
 
-1. `README_LOCKED_BY_CRYPTKEEPER.txt` — human-readable lock notice.
+1. `README_LOCKED_BY_GRIMVAULT.txt` — human-readable lock notice.
 2. `desktop.ini` (UTF-16 LE) with `IconResource=<absolute_ico_path>,0`.
 
 After writing, `attrib +s` on the folder makes Explorer read `desktop.ini`; `attrib +h +s` on `desktop.ini` hides it. `SHChangeNotify(SHCNE_UPDATEITEM, ...)` forces an immediate Explorer refresh.
@@ -70,7 +70,7 @@ A daemon thread polls the list of open Explorer windows every ~1 second (via Win
 
 When a vault is detected as newly opened, the watcher spawns `python main.py --overlay <path>` as a detached subprocess. It never reads vault metadata or answers.
 
-### CryptKeeperAPI (app.py)
+### GrimVaultAPI (app.py)
 
 **Task dispatch pattern**:
 ```python

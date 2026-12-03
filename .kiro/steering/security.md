@@ -2,7 +2,7 @@
 inclusion: always
 ---
 
-# CryptKeeper Security Rules
+# GrimVault Security Rules
 
 - Never log, print, persist, or expose plaintext security answers or secrets.
 - Keep `vault_meta.json` in the app-local `vault_metadata/` directory, never in the protected folder.

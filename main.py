@@ -1,4 +1,4 @@
-"""CryptKeeper entry point."""
+"""GrimVault entry point."""
 
 from app import main
 

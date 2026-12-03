@@ -1,8 +1,8 @@
-# CryptKeeper — Requirements
+# GrimVault — Requirements
 
 ## Introduction
 
-CryptKeeper is a local-only Windows desktop application that encrypts folder contents and guards access behind Halloween-themed persona challenges. It runs entirely on the user's machine; no network calls are required during vault operations.
+GrimVault is a local-only Windows desktop application that encrypts folder contents and guards access behind Halloween-themed persona challenges. It runs entirely on the user's machine; no network calls are required during vault operations.
 
 ## Requirements
 

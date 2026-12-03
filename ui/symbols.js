@@ -87,5 +87,5 @@
     }
   }
 
-  window.CryptKeeperSymbols = { render };
+  window.GrimVaultSymbols = { render };
 })();

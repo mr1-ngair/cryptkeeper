@@ -1,3 +1,3 @@
-CryptKeeper safe testing sample.
+GrimVault safe testing sample.
 
 This folder contains harmless dummy text files for encryption and decryption tests.

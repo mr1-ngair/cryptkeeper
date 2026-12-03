@@ -2,9 +2,9 @@
 inclusion: always
 ---
 
-# CryptKeeper — Product Overview
+# GrimVault — Product Overview
 
-CryptKeeper is a local Windows desktop application for sealing folders behind Halloween guardian personas. It has no server component; all cryptography runs on the user's machine inside the pywebview process.
+GrimVault is a local Windows desktop application for sealing folders behind Halloween guardian personas. It has no server component; all cryptography runs on the user's machine inside the pywebview process.
 
 ## Two-Mode Architecture
 
@@ -12,7 +12,7 @@ CryptKeeper is a local Windows desktop application for sealing folders behind Ha
 
 **Overlay mode** (`--overlay <path>` flag) opens a compact 760×480 frameless, transparent, always-on-top window backed by `ui/overlay.html`. The watcher module detects when a locked vault folder is opened in Windows Explorer and spawns the overlay subprocess so the guardian intercepts the user before they can browse plaintext files.
 
-Both modes share the same `CryptKeeperAPI` class and the same vault/guardian back-end. Only the entry point, window geometry, and UI file differ.
+Both modes share the same `GrimVaultAPI` class and the same vault/guardian back-end. Only the entry point, window geometry, and UI file differ.
 
 ## Guardian Tiers
 
