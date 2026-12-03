@@ -193,7 +193,7 @@ class GrimVaultAPI:
         temporary = REGISTRY.with_suffix(".json.tmp")
         temporary.write_text(json.dumps(normalized, indent=2), encoding="utf-8")
         temporary.replace(REGISTRY)
-
+    
     @_trace_api
     def get_folders(self) -> dict[str, Any]:
         folders = []
@@ -218,16 +218,34 @@ class GrimVaultAPI:
             "folders": registered,
             "activity": "Vault registry reconciled with folder metadata",
         }
-
+    
+    
     @_trace_api
     def select_folder(self) -> dict[str, Any]:
         if self.window is None:
             return {"selected": False, "error": "The GrimVault window is not ready"}
         try:
-            result = self.window.create_file_dialog(
-                webview.FileDialog.FOLDER,
-                allow_multiple=False,
-            )
+            if os.name == "nt":
+                import pythoncom
+                import win32com.client
+
+                pythoncom.CoInitialize()
+                try:
+                    shell = win32com.client.Dispatch("Shell.Application")
+                    picked = shell.BrowseForFolder(
+                        0,
+                        "Select a folder to seal with GrimVault",
+                        0x0040 | 0x0010,
+                        0,
+                    )
+                    result = [picked.Self.Path] if picked is not None else None
+                finally:
+                    pythoncom.CoUninitialize()
+            else:
+                result = self.window.create_file_dialog(
+                    webview.FileDialog.FOLDER,
+                    allow_multiple=False,
+                )
         except Exception as exc:
             LOGGER.exception("Could not open the folder picker")
             return {"selected": False, "error": f"Could not open folder picker: {exc}"}
@@ -249,7 +267,7 @@ class GrimVaultAPI:
             }
         except OSError as exc:
             return {"selected": False, "error": f"Cannot preview folder: {exc}"}
-
+        
     @_trace_api
     def lock_folder(self, folder_path: str, importance: str, questions: list[str],
                     answers: list[str], master_passphrase: str | None = None) -> dict[str, Any]:
@@ -751,6 +769,17 @@ def _overlay_pid_running(pid: int) -> bool:
 
 
 def _start_overlay(target: str) -> None:
+    overlay_cache = DATA_DIR / "webview_overlay_cache"
+    overlay_cache.mkdir(parents=True, exist_ok=True)
+    webview.start(
+    gui="edgechromium",
+    debug=False,
+    private_mode=False,
+    storage_path=str(overlay_cache),
+    )
+    
+    
+    
     normalized_target = vault.normalize_path(target)
     try:
         info = vault.get_vault_info(normalized_target)
@@ -818,19 +847,18 @@ def _start_overlay(target: str) -> None:
             LOGGER.warning("[OVERLAY] Could not push initial state: %s", exc)
 
     try:
-        window.events.loaded += _push_initial_state
-    except AttributeError:
-        pass
-
-    def _on_closed(*_args: Any) -> None:
-        _remove_lock()
-
-    try:
         window.events.closed += _on_closed
     except AttributeError:
         pass
 
-    webview.start(gui="edgechromium", debug=False)
+    overlay_cache = DATA_DIR / "webview_overlay_cache"
+    overlay_cache.mkdir(parents=True, exist_ok=True)
+    webview.start(
+        gui="edgechromium",
+        debug=False,
+        private_mode=False,
+        storage_path=str(overlay_cache),
+    )
 
 
 def main() -> None:
@@ -909,7 +937,17 @@ def main() -> None:
         except AttributeError:
             pass
 
-    webview.start(gui="edgechromium", debug=False)
+    main_cache = DATA_DIR / "webview_main_cache"
+    main_cache.mkdir(parents=True, exist_ok=True)
+    webview.start(
+        gui="edgechromium",
+        debug=False,
+        private_mode=False,
+        storage_path=str(main_cache),
+    )
+
+
+
 
 
 if __name__ == "__main__":
